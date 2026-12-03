@@ -106,3 +106,7 @@ Variables d'environnement utiles :
 
 - `WEBCAM_S23_SERIAL` : numéro de série (`adb devices`) du téléphone à utiliser si plusieurs sont connectés. Par défaut, le premier trouvé.
 - `WEBCAM_S23_DEVICE` : webcam virtuelle à utiliser (par défaut `/dev/video0`).
+
+## Licence
+
+[MIT](LICENSE). scrcpy, utilisé par cette appli, est un projet séparé sous licence Apache 2.0.
