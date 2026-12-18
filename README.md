@@ -92,6 +92,7 @@ scrcpy sur le PC ──► /dev/video0 (v4l2loopback) ──► Discord, Zoom, O
 | Le test caméra est grisé dans Discord | Démarre d'abord la webcam dans l'appli, puis rouvre les paramètres vidéo de Discord (ou redémarre Discord). |
 | Image noire | La caméra arrière est sans doute contre la table. |
 | « Téléphone introuvable » | Branche-le en USB, ou active le *Débogage sans fil* (même Wi‑Fi). Bouton « Réessayer ». |
+| « Le téléphone refuse ce PC » | Android efface l'autorisation d'un PC après 7 jours sans connexion. Branche le téléphone une fois en USB et accepte *Toujours autoriser*. Pour éviter que ça revienne : *Options pour les développeurs → désactiver l'expiration des autorisations ADB* (ou `adb shell settings put global adb_allowed_connection_time 0`). |
 | « La caméra est prise par autre chose » | Une appli du téléphone utilise la caméra (Appareil photo, déverrouillage par visage…). Avec la caméra avant, désactive *Paramètres → Fonctions avancées → Mouvements et gestes → Écran allumé pendant le visionnage*. |
 | Image déformée dans Discord après un changement d'orientation ou de qualité | Discord garde l'ancien format : coupe puis rallume la caméra dans Discord. L'appli prévient par un message. |
 | Image à l'envers | Choisis la version « retournée » de l'orientation. |

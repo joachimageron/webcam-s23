@@ -152,7 +152,9 @@ def find_device():
             _, res = run(["adb", "connect", addr], timeout=10)
             if re.search(r"\bconnected to\b", res):
                 return "wifi", addr, None
-            return None, None, "Le téléphone refuse la connexion Wi-Fi : branche-le une fois en USB."
+            return None, None, ("Le téléphone refuse ce PC : son autorisation de débogage a expiré "
+                                "(Android l'efface après 7 jours sans connexion). Branche-le une fois "
+                                "en USB et accepte « Toujours autoriser » : le Wi-Fi remarchera ensuite.")
     return None, None, None
 
 
@@ -520,6 +522,8 @@ class Window(Adw.ApplicationWindow):
         self.status_row.set_subtitle(subtitle)
         icon.add_css_class(css)
         self.help_row.set_visible(self.searched and self.target is None and not self.launching)
+        self.help_row.set_title("Action nécessaire sur le téléphone" if self.not_found_msg
+                                else "Téléphone introuvable")
         self.help_row.set_subtitle(self.not_found_msg or HELP_TEXT)
 
         if not self.want:
