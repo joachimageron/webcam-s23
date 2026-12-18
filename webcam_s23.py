@@ -158,6 +158,14 @@ def find_device():
     return None, None, None
 
 
+def output_dims(s):
+    """Taille (largeur, hauteur) de l'image envoyée à la webcam, et rotation à appliquer."""
+    cam, r = s["camera"], s["orientation"]
+    theta = (SENSOR[cam] - r) % 360 if cam == "back" else (SENSOR[cam] + r) % 360
+    w, h = dict((k, size) for k, _, size in QUALITIES)[s["quality"]]
+    return ((w, h) if theta in (0, 180) else (h, w)), theta
+
+
 def battery_info(target):
     _, out = run(["adb", "-s", target, "shell", "dumpsys", "battery"], timeout=8)
 
@@ -310,6 +318,8 @@ class Window(Adw.ApplicationWindow):
         self.failures = 0
         self.started_at = 0.0
         self.run_settings = None
+        self.good_settings = None   # derniers réglages dont l'image avait le bon format
+        self.format_fix_tried = False
         self.warned = set()
         self.closing = False
         self._restart_src = 0
@@ -400,7 +410,8 @@ class Window(Adw.ApplicationWindow):
         self.orient_row = self.combo(g, "Orientation du téléphone", [o[1] for o in ORIENTATIONS],
                                      [o[0] for o in ORIENTATIONS].index(self.s["orientation"]),
                                      lambda i: self.set_option("orientation", ORIENTATIONS[i][0]),
-                                     subtitle="Image à l'envers ? Choisis la version « retournée »")
+                                     subtitle="Image à l'envers ? Choisis la version « retournée ». "
+                                              "Coupe la caméra dans Discord avant de changer.")
         self.mirror_row = self.switch(g, "Effet miroir", "mirror", "Inverse la gauche et la droite")
 
         lo, hi = ZOOM_RANGE[self.s["camera"]]
@@ -551,6 +562,7 @@ class Window(Adw.ApplicationWindow):
         if self._loading or self.s.get(key) == value:
             return
         self.s[key] = value
+        self.format_fix_tried = False
         save_settings(self.s)
         self.update_sensitivity()
         if key == "autostart" or not self.want:
@@ -630,11 +642,9 @@ class Window(Adw.ApplicationWindow):
     def build_command(self):
         s = self.s
         cam = s["camera"]
-        r = s["orientation"]
-        theta = (SENSOR[cam] - r) % 360 if cam == "back" else (SENSOR[cam] + r) % 360
+        self.run_dims, theta = output_dims(s)
         orient = f"flip{(-theta) % 360}" if s["mirror"] else str(theta)
         w, h = dict((k, size) for k, _, size in QUALITIES)[s["quality"]]
-        self.run_dims = (w, h) if theta in (0, 180) else (h, w)
         cmd = ["scrcpy", f"--serial={self.target}", "--video-source=camera",
                f"--camera-facing={cam}", f"--camera-size={w}x{h}", "--camera-fps=30",
                f"--capture-orientation={orient}", f"--v4l2-sink={V4L2_SINK}"]
@@ -709,15 +719,55 @@ class Window(Adw.ApplicationWindow):
         return time.monotonic() - self.started_at < 30
 
     def check_format(self, p):
-        """Si Discord garde la webcam ouverte, il bloque l'ancien format (ex. après paysage → portrait)."""
+        """Une appli qui lit la webcam (Discord, navigateur…) en bloque la taille d'image. Si
+        l'orientation ou la qualité change pendant ce temps, l'image arriverait cassée : on revient
+        alors aux réglages qui donnent la taille bloquée, et on prévient."""
         if p is not self.proc or not self.run_dims:
             return False
         _, fmt = run(["v4l2-ctl", "-d", V4L2_SINK, "--get-fmt-video"], timeout=3)
         m = re.search(r"Width/Height\s*:\s*(\d+)/(\d+)", fmt)
-        if m and (int(m.group(1)), int(m.group(2))) != tuple(self.run_dims):
-            self.toast("Une appli (Discord…) garde l'ancien format d'image : coupe puis rallume "
-                       "la caméra dans cette appli.", 12)
+        if not m:
+            return False
+        locked = (int(m.group(1)), int(m.group(2)))
+        if locked == tuple(self.run_dims):
+            self.good_settings = dict(self.run_settings)
+            self.format_fix_tried = False
+            return False
+
+        fix = None if self.format_fix_tried else self.settings_for_dims(locked)
+        if fix is None:
+            self.toast("Une appli (Discord, navigateur…) bloque le format de la webcam : coupe "
+                       "puis rallume la caméra dans cette appli.", 15)
+            return False
+        self.format_fix_tried = True
+        what = [name for key, name in (("orientation", "l'orientation"), ("quality", "la qualité"))
+                if fix[key] != self.s[key]]
+        self._loading = True
+        self.s.update(fix)
+        self.orient_row.set_selected([o[0] for o in ORIENTATIONS].index(fix["orientation"]))
+        self.quality_row.set_selected([q[0] for q in QUALITIES].index(fix["quality"]))
+        self._loading = False
+        save_settings(self.s)
+        self.toast(f"Une appli (Discord, navigateur…) utilise la webcam : impossible de changer "
+                   f"{' et '.join(what) or 'le format'} pendant ce temps, réglage remis comme avant. "
+                   f"Coupe d'abord la caméra dans cette appli.", 15)
+        self.restart_pending = True
+        self.refresh_status()
+        self.terminate()
         return False
+
+    def settings_for_dims(self, dims):
+        """Orientation et qualité, au plus près des réglages actuels, qui donnent cette taille d'image."""
+        cands = []
+        if self.good_settings:
+            cands.append(self.good_settings)
+        quals = [self.s["quality"]] + [k for k, _, _ in QUALITIES if k != self.s["quality"]]
+        cands += [{"quality": q, "orientation": o} for q in quals for o, _ in ORIENTATIONS]
+        for c in cands:
+            fix = {"orientation": c["orientation"], "quality": c["quality"]}
+            if output_dims(dict(self.s, **fix))[0] == tuple(dims):
+                return fix
+        return None
 
     # ------------------------------------------------------------------ aperçu
     def on_preview_frame(self, buf, w, h):      # appelé depuis le fil de lecture

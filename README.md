@@ -94,7 +94,7 @@ scrcpy sur le PC ──► /dev/video0 (v4l2loopback) ──► Discord, Zoom, O
 | « Téléphone introuvable » | Branche-le en USB, ou active le *Débogage sans fil* (même Wi‑Fi). Bouton « Réessayer ». |
 | « Le téléphone refuse ce PC » | Android efface l'autorisation d'un PC après 7 jours sans connexion. Branche le téléphone une fois en USB et accepte *Toujours autoriser*. Pour éviter que ça revienne : *Options pour les développeurs → désactiver l'expiration des autorisations ADB* (ou `adb shell settings put global adb_allowed_connection_time 0`). |
 | « La caméra est prise par autre chose » | Une appli du téléphone utilise la caméra (Appareil photo, déverrouillage par visage…). Avec la caméra avant, désactive *Paramètres → Fonctions avancées → Mouvements et gestes → Écran allumé pendant le visionnage*. |
-| Image déformée dans Discord après un changement d'orientation ou de qualité | Discord garde l'ancien format : coupe puis rallume la caméra dans Discord. L'appli prévient par un message. |
+| Image cassée ou écran noir après un changement d'orientation ou de qualité | Une appli qui utilise la webcam (Discord, navigateur…) bloque la taille de l'image. L'appli s'en rend compte, remet l'ancien réglage et prévient. Coupe d'abord la caméra dans cette appli, change le réglage, puis rallume-la. |
 | Image à l'envers | Choisis la version « retournée » de l'orientation. |
 
 Journal de scrcpy : `~/.cache/webcam-s23/scrcpy.log` · Réglages : `~/.config/webcam-s23/reglages.json`.
